@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="he">
+<head>
+  <meta charset="UTF-8">
+  <title>ניהול משתמשים</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style>
+    .admin-wrap {
+      max-width: 1100px;
+      margin: 30px auto;
+      padding: 0 20px;
+    }
+
+    .admin-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(212,175,55,.15);
+      padding-bottom: 12px;
+      margin-bottom: 24px;
+    }
+
+    .admin-header h1 {
+      margin: 0;
+      font-size: 22px;
+    }
+
+    .add-user {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 30px;
+    }
+
+    .add-user input,
+    .add-user select {
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid rgba(212,175,55,.25);
+      padding: 8px 4px;
+      color: var(--gold);
+    }
+
+    .add-user button {
+      align-self: end;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th, td {
+      padding: 14px 6px;
+      border-bottom: 1px solid rgba(212,175,55,.1);
+      text-align: right;
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    tr:hover td {
+      background: rgba(212,175,55,.03);
+    }
+
+    .actions button {
+      margin-left: 6px;
+    }
+  </style>
+</head>
+
+<body class="dark">
+
+<div class="topbar">
+  <div class="brand">
+    <div class="logo">⚙️</div>
+    <div class="title">ניהול משתמשים</div>
+  </div>
+  <div class="right-actions">
+    <a href="{{ url_for('index') }}" class="small ghost">⬅ חזרה</a>
+  </div>
+</div>
+
+<div class="admin-wrap">
+
+  <div class="admin-header">
+    <h1>משתמשים</h1>
+  </div>
+
+  <!-- Add user -->
+  <div class="add-user">
+    <input id="newUsername" placeholder="שם משתמש">
+    <input id="newPassword" type="password" placeholder="סיסמה">
+    <select id="newRole">
+      <option value="user">משתמש</option>
+      <option value="admin">מנהל</option>
+    </select>
+    <button id="addUserBtn" class="small"> הוסף</button>
+  </div>
+
+  <!-- Users table -->
+  <table>
+    <thead>
+      </thead>
+    <tbody>
+      {% for username, user in users.items() %}
+      <tr data-username="{{ username }}">
+        <td>{{ username }}</td>
+        <td class="role">{{ user.role }}</td>
+        <td class="actions">
+          {% if username != 'admin' %}
+          <button class="small changeRole">תפקיד</button>
+          <button class="small changePwd">סיסמה</button>
+          <button class="small danger deleteBtn">מחק</button>
+          {% else %}
+          <span class="muted">אדמין ראשי</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+</div>
+
+<script>
+addUserBtn.onclick = async () => {
+  const fd = new FormData();
+  fd.append('username', newUsername.value);
+  fd.append('password', newPassword.value);
+  fd.append('role', newRole.value);
+  const r = await fetch('/admin/add_user', { method:'POST', body:fd });
+  const j = await r.json();
+  if(j.success) location.reload();
+  else alert(j.message);
+};
+
+document.querySelector('tbody').onclick = async e => {
+  const tr = e.target.closest('tr');
+  if(!tr) return;
+  const u = tr.dataset.username;
+
+  if(e.target.classList.contains('deleteBtn')){
+    if(!confirm(`למחוק את ${u}?`)) return;
+    const fd = new FormData(); fd.append('username',u);
+    const r = await fetch('/admin/delete_user',{method:'POST',body:fd});
+    const j = await r.json();
+    if(j.success) tr.remove(); else alert(j.message);
+  }
+
+  if(e.target.classList.contains('changePwd')){
+    const pw = prompt('סיסמה חדשה');
+    if(!pw) return;
+    const fd = new FormData(); fd.append('username',u); fd.append('password',pw);
+    await fetch('/admin/change_password',{method:'POST',body:fd});
+  }
+
+  if(e.target.classList.contains('changeRole')){
+    const role = prompt('admin / user','user');
+    if(!role) return;
+    const fd = new FormData(); fd.append('username',u); fd.append('role',role);
+    const r = await fetch('/admin/change_role',{method:'POST',body:fd});
+    const j = await r.json();
+    if(j.success) tr.querySelector('.role').textContent = role;
+  }
+};
+</script>
+
+</body>
+</html>
